@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Create account · Trip it!</title>
+    <link rel="stylesheet" th:href="@{/auth.css}">
+</head>
+<body>
+<div class="brand">Trip it!</div>
+<main class="card">
+    <h1>Create account</h1>
+    <p class="message error" th:if="${error}" th:text="${error}"></p>
+    <form th:action="@{/register}" th:object="${registerRequest}" method="post">
+        <label>Email
+            <input type="email" th:field="*{email}" autocomplete="username" required autofocus>
+        </label>
+        <p class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></p>
+        <label>Password
+            <input type="password" th:field="*{password}" autocomplete="new-password" required minlength="8"
+                   maxlength="72">
+        </label>
+        <p class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></p>
+        <button type="submit">Create account</button>
+    </form>
+    <p class="hint">Already have an account? <a th:href="@{/login}">Sign in</a></p>
+</main>
+</body>
+</html>

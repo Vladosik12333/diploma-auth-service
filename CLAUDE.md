@@ -11,14 +11,15 @@ dropped for standard OAuth. Spring Authorization Server does not support the pas
 deprecated by RFC 9700 and removed in OAuth 2.1), so in OAuth the client never sees the password and the forms live
 here.
 
-Sibling repos in `../`: `diploma-gateway` (routes `/api/auth/**`, docker compose for databases),
-`diploma-trip-service`, `diploma-plan-service`, `diploma-client` (Vue UI).
+Sibling repos in `../`: `diploma-gateway` (routes `/api/auth/**`, docker compose for databases and Kafka),
+`diploma-notification-service` (consumes `user-events`, sends the emails), `diploma-trip-service`,
+`diploma-plan-service`, `diploma-client` (Vue UI).
 
 ## Commands
 
 - Compile (the only check to run by default): `./mvnw -q -o compile`
-- Run: `./mvnw spring-boot:run` (port 9093, context path `/api/auth`; needs auth DB on `localhost:9083` from
-  `../diploma-gateway` compose and the private key, see below)
+- Run: `./mvnw spring-boot:run` (port 9093, context path `/api/auth`; needs auth DB on `localhost:9083` and Kafka on
+  `localhost:9090` (`KAFKA_BOOTSTRAP_SERVERS`) from `../diploma-gateway` compose, and the private key, see below)
 - Keys live in `.env` (git-ignored, loaded with `spring.config.import`), each PEM on one line with literal `\n`
   (the properties loader turns them into line breaks; `RsaKeyConverters` needs the BEGIN/END lines):
   `AUTH_PRIVATE_KEY` (`-----BEGIN PRIVATE KEY-----\n<base64>\n-----END PRIVATE KEY-----`, PKCS#8; never print or
@@ -72,6 +73,23 @@ Sibling repos in `../`: `diploma-gateway` (routes `/api/auth/**`, docker compose
   id, not the email, per OIDC) and adds `email` to the ID token for the UI, both read from the principal (no DB
   lookup). OIDC logout compares the signed-in principal with the authorization's, not with `sub`, so this is safe.
   If authorizations move to JDBC storage, `AuthUser` needs a Jackson mixin.
+- Email verification: `users.email_verified` (migration `002`, existing users stay unverified). `register` saves the
+  user unverified, creates a one-time token (`EmailVerificationTokenService.createToken`: a random UUID, stored as is
+  in `email_verification_tokens`, valid 24 h; hashing it and a signed JWT link were considered and left out: a JWT
+  signed with our key would also pass as an access token) and sends
+  `UserRegisteredEvent(eventId, userId, email, verificationLink)` with `KafkaTemplate.send` to the Kafka topic
+  `user-events` (key = user id, JSON; the type header carries the logical name `userRegistered` from
+  `spring.json.type.mapping`, not the class name, and the notification service maps it to its own class). The send is asynchronous and starts inside the
+  transaction (by decision; an after-commit `@TransactionalEventListener` in a producer class was tried and dropped),
+  so a rolled-back registration can still send its email; a failed send is only logged (`KafkaTemplate`'s default
+  `LoggingProducerListener`), not retried. `diploma-notification-service` emails the
+  link (`auth.verification-url` = `AUTH_ISSUER` + `/verify`, through the gateway). `GET /verify?token=` (public)
+  checks and deletes the token (`UserService.verifyEmail` → `EmailVerificationTokenService.verifyToken`), marks the user verified and shows `verify.html` with a link to the
+  client (`auth.client-url`). Unverified users are disabled (`AuthUser` `enabled` = `emailVerified`); the login
+  failure handler sends `DisabledException` to `/login?unverified` ("confirm your email"), other failures to
+  `/login?error`. Spring checks `enabled` before the password, so the message also shows for a wrong password (tells
+  that the email is registered, as `register` already does). Event records in `dto/event` are copied in the
+  notification service; keep them in sync.
 - One registered client in `application.properties` (in memory): `diploma-client`, public (no secret,
   `client-authentication-methods=none`), PKCE required, no consent, redirect `CLIENT_URL/callback`, post-logout
   `CLIENT_URL/`, scope `openid`, access token 8 h.
@@ -80,9 +98,11 @@ Sibling repos in `../`: `diploma-gateway` (routes `/api/auth/**`, docker compose
 - Logout: the client calls `/connect/logout` (OIDC RP-initiated logout); issued access tokens stay valid until they
   expire (the gateway does not ask the auth service).
 - Limitations: authorizations (codes, sessions' consent data) are in memory (a restart drops sign-ins in progress
-  and makes the logout of earlier sign-ins fail; issued access tokens stay valid); no password reset, email
-  verification, rate limiting of login attempts or user management; manual key rotation (one key at a time, so
-  tokens signed with the old key stop working at once).
+  and makes the logout of earlier sign-ins fail; issued access tokens stay valid); no password reset, rate limiting of
+  login attempts or user management; no resend of the verification link (a lost or expired link means registering
+  again with another email) and no outbox (an event lost while Kafka is down is not sent again); the link is a
+  `GET`, so mail scanners that open links can confirm an address; manual key rotation (one key at a time, so tokens
+  signed with the old key stop working at once).
 
 ## Plans
 

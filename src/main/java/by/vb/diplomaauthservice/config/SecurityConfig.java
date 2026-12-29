@@ -14,6 +14,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -22,11 +23,14 @@ import org.springframework.security.oauth2.core.oidc.endpoint.OidcParameterNames
 import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationFailureHandler;
+import org.springframework.security.web.authentication.ExceptionMappingAuthenticationFailureHandler;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
+import java.util.Map;
 
 @Configuration
 public class SecurityConfig {
@@ -49,13 +53,24 @@ public class SecurityConfig {
 
 	@Bean
 	@Order(2)
-	SecurityFilterChain defaultSecurityFilterChain(final HttpSecurity http) throws Exception {
+	SecurityFilterChain defaultSecurityFilterChain(final HttpSecurity http,
+			final AuthenticationFailureHandler failureHandler) throws Exception {
 		return http
 				.authorizeHttpRequests(auth -> auth
-						.requestMatchers("/login", "/register", "/auth.css", "/error", "/actuator/health/**", "/v3/api-docs/**").permitAll()
+						.requestMatchers("/login", "/register", "/verify", "/auth.css", "/error", "/actuator/health/**", "/v3/api-docs/**").permitAll()
 						.anyRequest().authenticated())
-				.formLogin(form -> form.loginPage("/login"))
+				.formLogin(form -> form.loginPage("/login").failureHandler(failureHandler))
 				.build();
+	}
+
+	@Bean
+	AuthenticationFailureHandler authenticationFailureHandler() {
+		final ExceptionMappingAuthenticationFailureHandler failureHandler = new ExceptionMappingAuthenticationFailureHandler();
+
+		failureHandler.setDefaultFailureUrl("/login?error");
+		failureHandler.setExceptionMappings(Map.of(DisabledException.class.getName(), "/login?unverified"));
+
+		return failureHandler;
 	}
 
 	@Bean

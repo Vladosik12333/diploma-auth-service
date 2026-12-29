@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Confirm email · Trip it!</title>
+    <link rel="stylesheet" th:href="@{/auth.css}">
+</head>
+<body>
+<div class="brand">Trip it!</div>
+<main class="card">
+    <h1>Confirm email</h1>
+    <p class="message error" th:if="${error}" th:text="${error}"></p>
+    <p class="message success" th:unless="${error}">Your email is confirmed.</p>
+    <p class="hint"><a th:href="${clientUrl}">Go to Trip it!</a></p>
+</main>
+</body>
+</html>

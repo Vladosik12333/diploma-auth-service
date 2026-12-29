@@ -1,18 +1,26 @@
 package by.vb.diplomaauthservice.service.impl;
 
+import by.vb.diplomaauthservice.constant.KafkaConstants;
+import by.vb.diplomaauthservice.dto.event.UserRegisteredEvent;
 import by.vb.diplomaauthservice.entity.User;
 import by.vb.diplomaauthservice.exception.ApiException;
 import by.vb.diplomaauthservice.repository.UserRepository;
 import by.vb.diplomaauthservice.dto.AuthUser;
+import by.vb.diplomaauthservice.service.EmailVerificationTokenService;
 import by.vb.diplomaauthservice.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -20,7 +28,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class UserServiceImpl implements UserService {
 	private final UserRepository userRepository;
+	private final EmailVerificationTokenService emailVerificationTokenService;
 	private final PasswordEncoder passwordEncoder;
+	private final KafkaTemplate<String, Object> kafkaTemplate;
+
+	@Value("${auth.verification-url}")
+	private String verificationUrl;
 
 	@Override
 	@Transactional
@@ -38,7 +51,24 @@ public class UserServiceImpl implements UserService {
 
 		final User savedUser = userRepository.save(user);
 
+		final String verificationLink = UriComponentsBuilder.fromUriString(verificationUrl)
+				.queryParam("token", emailVerificationTokenService.createToken(savedUser))
+				.toUriString();
+
+		kafkaTemplate.send(KafkaConstants.USER_EVENTS_TOPIC, String.valueOf(savedUser.getId()),
+				new UserRegisteredEvent(UUID.randomUUID(), savedUser.getId(), savedUser.getEmail(), verificationLink));
+
 		log.info("Registered user. userId={}", savedUser.getId());
+	}
+
+	@Override
+	@Transactional
+	public void verifyEmail(final String token) {
+		final User user = emailVerificationTokenService.verifyToken(token);
+
+		user.setEmailVerified(true);
+
+		log.info("Verified email. userId={}", user.getId());
 	}
 
 	@Override
@@ -46,6 +76,6 @@ public class UserServiceImpl implements UserService {
 		final User user = userRepository.findByEmail(email.trim().toLowerCase())
 				.orElseThrow(() -> new UsernameNotFoundException("User not found"));
 
-		return new AuthUser(user.getId(), user.getEmail(), user.getPasswordHash());
+		return new AuthUser(user.getId(), user.getEmail(), user.getPasswordHash(), user.isEmailVerified());
 	}
 }

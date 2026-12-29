@@ -10,7 +10,11 @@
 <div class="brand">Trip it!</div>
 <main class="card">
     <h1>Sign in</h1>
-    <p class="message success" th:if="${param.registered}">Account created. Sign in to continue.</p>
+    <p class="message success" th:if="${param.registered}">Account created. Check your email for a
+        confirmation link,
+        then sign in.</p>
+    <p class="message error" th:if="${param.unverified}">Confirm your email first. Open the link we
+        sent you.</p>
     <p class="message success" th:if="${param.logout}">You have signed out.</p>
     <p class="message error" th:if="${param.error}">Wrong email or password.</p>
     <form th:action="@{/login}" method="post">

@@ -104,6 +104,11 @@ Sibling repos in `../`: `diploma-gateway` (routes `/api/auth/**`, docker compose
   service is unchanged. Every outcome (sent, unknown, verified, too soon; the controller only logs the
   `TokenLimitException`) redirects to `/login?resent` with the same message, so it does not tell whether the email
   exists. `verify.html` points an expired link to signing in.
+- Errors: expected ones (`ApiException`) are caught in the page controllers and shown on their page. Everything else
+  (500s, 404s, errors in filters, a resend `POST` without the session email) falls through to Boot's `/error`, which
+  renders `templates/error.html` (status and reason only, never the exception message; link to `auth.client-url`).
+  A catch-all `@ControllerAdvice` was left out: it sees only controller exceptions and would turn Spring's mapped
+  statuses (400, 405) into 500s.
 - One registered client in `application.properties` (in memory): `diploma-client`, public (no secret,
   `client-authentication-methods=none`), PKCE required, no consent, redirect `CLIENT_URL/callback`, post-logout
   `CLIENT_URL/`, scope `openid`, access token 8 h.

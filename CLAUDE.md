@@ -90,6 +90,15 @@ Sibling repos in `../`: `diploma-gateway` (routes `/api/auth/**`, docker compose
   `/login?error`. Spring checks `enabled` before the password, so the message also shows for a wrong password (tells
   that the email is registered, as `register` already does). Event records in `dto/event` are copied in the
   notification service; keep them in sync.
+- Resending the link: `/login?unverified` also shows a "Send a new link" form (email only; the login form's email is
+  not passed back after a failed login) posting to `POST /resend-verification` (public). `UserService.resendVerification`
+  skips unknown and verified emails and calls `EmailVerificationTokenService.createToken`, the same method `register`
+  uses: a user has at most one token (`findByUserId`), the old one is deleted and replaced by a new one (new value, new
+  24 h expiry), and if the old one was created less than `TOKEN_RESEND_INTERVAL` (2 min) ago it throws
+  `TokenLimitException` instead. The link goes out as a new `UserRegisteredEvent` (new `eventId`), so the notification
+  service is unchanged. Every outcome (sent, unknown, verified, too soon; the controller only logs the
+  `TokenLimitException`) redirects to `/login?resent` with the same message, so it does not tell whether the email
+  exists. `verify.html` points an expired link to signing in.
 - One registered client in `application.properties` (in memory): `diploma-client`, public (no secret,
   `client-authentication-methods=none`), PKCE required, no consent, redirect `CLIENT_URL/callback`, post-logout
   `CLIENT_URL/`, scope `openid`, access token 8 h.
@@ -99,8 +108,9 @@ Sibling repos in `../`: `diploma-gateway` (routes `/api/auth/**`, docker compose
   expire (the gateway does not ask the auth service).
 - Limitations: authorizations (codes, sessions' consent data) are in memory (a restart drops sign-ins in progress
   and makes the logout of earlier sign-ins fail; issued access tokens stay valid); no password reset, rate limiting of
-  login attempts or user management; no resend of the verification link (a lost or expired link means registering
-  again with another email) and no outbox (an event lost while Kafka is down is not sent again); the link is a
+  login attempts or user management; the resend limit is one email per user every 2 minutes only, no daily or per-IP
+  cap (anyone can trigger up to 720 emails a day to an unverified address; a daily cap with a token status instead of
+  deleting, and a gateway rate limiter were considered and left out: a study project) and no outbox (an event lost while Kafka is down is not sent again); the link is a
   `GET`, so mail scanners that open links can confirm an address; manual key rotation (one key at a time, so tokens
   signed with the old key stop working at once).
 

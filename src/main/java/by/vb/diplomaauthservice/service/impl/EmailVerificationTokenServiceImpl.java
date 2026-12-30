@@ -4,6 +4,7 @@ import by.vb.diplomaauthservice.constant.UserConstants;
 import by.vb.diplomaauthservice.entity.EmailVerificationToken;
 import by.vb.diplomaauthservice.entity.User;
 import by.vb.diplomaauthservice.exception.ApiException;
+import by.vb.diplomaauthservice.exception.TokenLimitException;
 import by.vb.diplomaauthservice.repository.EmailVerificationTokenRepository;
 import by.vb.diplomaauthservice.service.EmailVerificationTokenService;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -25,6 +27,16 @@ public class EmailVerificationTokenServiceImpl implements EmailVerificationToken
 	@Override
 	@Transactional
 	public String createToken(final User user) {
+
+		final Optional<EmailVerificationToken> actualToken =
+				emailVerificationTokenRepository.findByUserId(user.getId());
+
+		if (actualToken.isPresent() && actualToken.get().getCreatedAt().plus(UserConstants.TOKEN_RESEND_INTERVAL).isAfter(Instant.now())) {
+			throw new TokenLimitException();
+		}
+
+		actualToken.ifPresent(emailVerificationTokenRepository::delete);
+
 		final EmailVerificationToken verificationToken = new EmailVerificationToken();
 
 		verificationToken.setUser(user);

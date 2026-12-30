@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -51,14 +52,28 @@ public class UserServiceImpl implements UserService {
 
 		final User savedUser = userRepository.save(user);
 
-		final String verificationLink = UriComponentsBuilder.fromUriString(verificationUrl)
-				.queryParam("token", emailVerificationTokenService.createToken(savedUser))
-				.toUriString();
-
-		kafkaTemplate.send(KafkaConstants.USER_EVENTS_TOPIC, String.valueOf(savedUser.getId()),
-				new UserRegisteredEvent(UUID.randomUUID(), savedUser.getId(), savedUser.getEmail(), verificationLink));
+		sendVerificationLink(savedUser, emailVerificationTokenService.createToken(savedUser));
 
 		log.info("Registered user. userId={}", savedUser.getId());
+	}
+
+	@Override
+	@Transactional
+	public void resendVerification(final String email) {
+		final Optional<User> user = userRepository.findByEmail(email.trim().toLowerCase())
+				.filter(found -> !found.isEmailVerified());
+
+		if (user.isEmpty()) {
+			log.info("Skipped resending verification link, no unverified user.");
+
+			return;
+		}
+
+		final String token = emailVerificationTokenService.createToken(user.get());
+
+		sendVerificationLink(user.get(), token);
+
+		log.info("Resent verification link. userId={}", user.get().getId());
 	}
 
 	@Override
@@ -77,5 +92,14 @@ public class UserServiceImpl implements UserService {
 				.orElseThrow(() -> new UsernameNotFoundException("User not found"));
 
 		return new AuthUser(user.getId(), user.getEmail(), user.getPasswordHash(), user.isEmailVerified());
+	}
+
+	private void sendVerificationLink(final User user, final String token) {
+		final String verificationLink = UriComponentsBuilder.fromUriString(verificationUrl)
+				.queryParam("token", token)
+				.toUriString();
+
+		kafkaTemplate.send(KafkaConstants.USER_EVENTS_TOPIC, String.valueOf(user.getId()),
+				new UserRegisteredEvent(UUID.randomUUID(), user.getId(), user.getEmail(), verificationLink));
 	}
 }

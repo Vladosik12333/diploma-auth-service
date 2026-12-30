@@ -1,6 +1,7 @@
 package by.vb.diplomaauthservice.controller;
 
 import by.vb.diplomaauthservice.exception.ApiException;
+import by.vb.diplomaauthservice.exception.TokenLimitException;
 import by.vb.diplomaauthservice.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -8,6 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
@@ -31,5 +33,17 @@ public class EmailVerificationController {
 		model.addAttribute("clientUrl", clientUrl);
 
 		return "verify";
+	}
+
+	@PostMapping("/resend-verification")
+	public String resendVerification(@RequestParam final String email) {
+
+		try {
+			userService.resendVerification(email);
+		} catch (final TokenLimitException e) {
+			log.info("Resend verification rejected. reason={}", e.getMessage());
+		}
+
+		return "redirect:/login?resent";
 	}
 }

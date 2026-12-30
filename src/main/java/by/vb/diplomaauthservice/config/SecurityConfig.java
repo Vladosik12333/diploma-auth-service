@@ -57,7 +57,7 @@ public class SecurityConfig {
 			final AuthenticationFailureHandler failureHandler) throws Exception {
 		return http
 				.authorizeHttpRequests(auth -> auth
-						.requestMatchers("/login", "/register", "/verify", "/auth.css", "/error", "/actuator/health/**", "/v3/api-docs/**").permitAll()
+						.requestMatchers("/login", "/register", "/verify", "/resend-verification","/auth.css", "/error", "/actuator/health/**", "/v3/api-docs/**").permitAll()
 						.anyRequest().authenticated())
 				.formLogin(form -> form.loginPage("/login").failureHandler(failureHandler))
 				.build();

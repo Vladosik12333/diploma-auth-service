@@ -8,8 +8,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.validation.BindException;
-import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -33,7 +33,15 @@ public class AuthController {
 	}
 
 	@PostMapping("/register")
-	public String register(@Valid @ModelAttribute final RegisterRequest registerRequest, final Model model) {
+	public String register(@Valid @ModelAttribute final RegisterRequest registerRequest,
+			final BindingResult bindingResult, final Model model) {
+		if (bindingResult.hasErrors()) {
+			log.info("Registration rejected. Invalid form data. fields={}",
+					bindingResult.getFieldErrors().stream().map(FieldError::getField).toList());
+
+			return "register";
+		}
+
 		try {
 			userService.register(registerRequest.email(), registerRequest.password());
 		} catch (final ApiException e) {
@@ -44,12 +52,5 @@ public class AuthController {
 		}
 
 		return "redirect:/login?registered";
-	}
-
-	@ExceptionHandler(BindException.class)
-	public String handleInvalidForm(final BindException exception, final Model model) {
-		model.addAllAttributes(exception.getBindingResult().getModel());
-
-		return "register";
 	}
 }

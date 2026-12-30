@@ -90,8 +90,13 @@ Sibling repos in `../`: `diploma-gateway` (routes `/api/auth/**`, docker compose
   `/login?error`. Spring checks `enabled` before the password, so the message also shows for a wrong password (tells
   that the email is registered, as `register` already does). Event records in `dto/event` are copied in the
   notification service; keep them in sync.
-- Resending the link: `/login?unverified` also shows a "Send a new link" form (email only; the login form's email is
-  not passed back after a failed login) posting to `POST /resend-verification` (public). `UserService.resendVerification`
+- Resending the link: `/login?unverified` also shows a "Send a new one" button (no input, no hidden field):
+  `config/LoginFailureHandler` (extends `SimpleUrlAuthenticationFailureHandler`, default `/login?error`) on
+  `DisabledException` stores the typed `username` in the session (`UserConstants.UNVERIFIED_EMAIL_ATTRIBUTE`) and
+  redirects to `/login?unverified` itself (`getRedirectStrategy()` adds the context path). The endpoint reads the email
+  with `@SessionAttribute`, so a resend can only go to the address last used to sign in (a `?email=` parameter and a
+  flash attribute were left out). The attribute stays in the session until it ends; a `POST` without it (session
+  expired) gets a 400. The form posts to `POST /resend-verification` (public). `UserService.resendVerification`
   skips unknown and verified emails and calls `EmailVerificationTokenService.createToken`, the same method `register`
   uses: a user has at most one token (`findByUserId`), the old one is deleted and replaced by a new one (new value, new
   24 h expiry), and if the old one was created less than `TOKEN_RESEND_INTERVAL` (2 min) ago it throws

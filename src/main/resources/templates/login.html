@@ -14,12 +14,10 @@
         confirmation link,
         then sign in.</p>
     <p class="message error" th:if="${param.unverified}">Confirm your email first. Open the link we
-        sent you.</p>
-    <form th:if="${param.unverified}" class="resend" th:action="@{/resend-verification}" method="post">
-        <label>Link expired or lost?
-            <input type="email" name="email" autocomplete="username" placeholder="Your email" required>
-        </label>
-        <button type="submit">Send a new link</button>
+        sent you. If the link was expired or lost, use the button below.</p>
+    <form th:if="${param.unverified != null and session.unverifiedEmail != null}" class="resend"
+          th:action="@{/resend-verification}" method="post">
+        <button type="submit">Resend</button>
     </form>
     <p class="message success" th:if="${param.resent}">If this email still needs confirming, we sent a new link.
         It may take a minute to arrive. You can ask for a new link every 2 minutes.</p>

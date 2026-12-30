@@ -1,5 +1,6 @@
 package by.vb.diplomaauthservice.controller;
 
+import by.vb.diplomaauthservice.constant.UserConstants;
 import by.vb.diplomaauthservice.exception.ApiException;
 import by.vb.diplomaauthservice.exception.TokenLimitException;
 import by.vb.diplomaauthservice.service.UserService;
@@ -11,6 +12,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.SessionAttribute;
 
 @Controller
 @RequiredArgsConstructor
@@ -36,8 +38,7 @@ public class EmailVerificationController {
 	}
 
 	@PostMapping("/resend-verification")
-	public String resendVerification(@RequestParam final String email) {
-
+	public String resendVerification(@SessionAttribute(UserConstants.UNVERIFIED_EMAIL_ATTRIBUTE) final String email) {
 		try {
 			userService.resendVerification(email);
 		} catch (final TokenLimitException e) {

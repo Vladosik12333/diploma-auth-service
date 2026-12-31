@@ -9,6 +9,7 @@ import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
+import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -50,12 +51,14 @@ public class SecurityConfig {
 	@Bean
 	@Order(2)
 	SecurityFilterChain defaultSecurityFilterChain(final HttpSecurity http,
-			final LoginFailureHandler failureHandler) throws Exception {
+			final LoginFailureHandler failureHandler, @Value("${auth.client-url}") final String clientUrl)
+			throws Exception {
 		return http
 				.authorizeHttpRequests(auth -> auth
+						.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 						.requestMatchers("/login", "/register", "/verify", "/resend-verification","/auth.css", "/error", "/actuator/health/**", "/v3/api-docs/**").permitAll()
 						.anyRequest().authenticated())
-				.formLogin(form -> form.loginPage("/login").failureHandler(failureHandler))
+				.formLogin(form -> form.loginPage("/login").defaultSuccessUrl(clientUrl).failureHandler(failureHandler))
 				.build();
 	}
 

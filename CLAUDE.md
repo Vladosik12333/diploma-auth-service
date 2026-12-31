@@ -108,7 +108,12 @@ Sibling repos in `../`: `diploma-gateway` (routes `/api/auth/**`, docker compose
   (500s, 404s, errors in filters, a resend `POST` without the session email) falls through to Boot's `/error`, which
   renders `templates/error.html` (status and reason only, never the exception message; link to `auth.client-url`).
   A catch-all `@ControllerAdvice` was left out: it sees only controller exceptions and would turn Spring's mapped
-  statuses (400, 405) into 500s.
+  statuses (400, 405) into 500s. The default chain permits `DispatcherType.ERROR`: Spring Security also checks the
+  container's internal forward to `/error`, and without it an anonymous error was sent to `/login` and a broken
+  "saved request" (`/verify/verify?continue`) was stored, which the login then redirected to (404).
+- Form login has `defaultSuccessUrl(auth.client-url)`: a sign-in started on `/login` directly (no saved
+  `/oauth2/authorize` request) goes to the client instead of the auth service's `/` (404). The saved request still
+  wins in the normal OAuth flow.
 - One registered client in `application.properties` (in memory): `diploma-client`, public (no secret,
   `client-authentication-methods=none`), PKCE required, no consent, redirect `CLIENT_URL/callback`, post-logout
   `CLIENT_URL/`, scope `openid`, access token 8 h.
